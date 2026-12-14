@@ -1,0 +1,22 @@
+# Core ML stack (CPU build from PyPI works everywhere; see README for optional CUDA build)
+torch>=2.2
+torchvision>=0.17
+numpy>=1.24
+pandas>=2.0
+scikit-learn>=1.3
+matplotlib>=3.7
+Pillow>=10.0
+opencv-python>=4.8
+
+# Config / hardware / utilities
+PyYAML>=6.0
+pyserial>=3.5
+kagglehub>=0.2
+
+# YOLO NPK model (Pi-friendly), web dashboard, Telegram alerts
+ultralytics>=8.3
+flask>=3.0
+requests>=2.31
+
+# Testing
+pytest>=7.4

@@ -1,0 +1,36 @@
+# environments, caches, build output
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+firmware/.pio/
+.vscode/
+.idea/
+
+# datasets, logs, generated runtime output (see README for how to regenerate)
+data/
+logs/
+graphify-out/
+
+# models: only the small inference models are committed
+models/custom/
+models/phase2/
+models/yolo_npk/pretrained/
+models/yolo_npk/best.onnx
+
+# secrets
+deploy/telegram.env
+.env
+*.env
+!*.env.example
+
+# archives, report drafts, assistant/dev notes
+*.zip
+*.rar
+*.tgz
+*.docx
+*.pdf
+CLAUDE.md
+context.md
+PROGRESS_LOG.md
+PROJECT_STATE.md

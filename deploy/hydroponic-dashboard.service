@@ -1,0 +1,18 @@
+# Template - installed by `./setup.sh --service`, which fills in __USER__ and __ROOT__.
+# Web dashboard on port 80, so phones open plain http://hydro.local (read-only logs + "Capture now").
+[Unit]
+Description=Hydroponic monitor web dashboard
+After=network.target
+
+[Service]
+User=__USER__
+WorkingDirectory=__ROOT__
+ExecStart=__ROOT__/.venv/bin/python scripts/dashboard.py --port 80
+# lets the non-root user bind port 80
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+Restart=on-failure
+RestartSec=10
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target

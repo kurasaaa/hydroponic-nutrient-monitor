@@ -1,0 +1,150 @@
+# =============================================================================
+# Hydroponic Nutrient-Stress Detection System — configuration
+#
+# ALL values here are STARTING VALUES, not experimentally validated constants.
+# Paths are relative to the project root.
+# =============================================================================
+
+project:
+  phase: 1                      # 1 = public Kaggle validation dataset, 2 = locally collected dataset
+
+camera:
+  device_index: 0
+  width: 1280
+  height: 720
+  capture_retries: 3            # attempts before declaring the webcam unavailable
+
+model:
+  architecture: "mobilenet_v3_small"   # options: mobilenet_v3_small, efficientnet_b0, resnet18
+  pretrained: true                      # ImageNet weights (downloaded once, then cached by torchvision)
+  image_size: 224
+  confidence_threshold: 0.70            # below this the result is displayed as UNCERTAIN
+  phase1_model_path: "models/phase1/best_model.pt"
+  phase2_model_path: "models/phase2/best_model.pt"
+
+training:
+  batch_size: 16
+  epochs: 30
+  learning_rate: 0.0001
+  weight_decay: 0.0001
+  seed: 42
+  val_fraction: 0.15
+  test_fraction: 0.15
+  early_stopping_patience: 8    # epochs without val-loss improvement; set null to disable
+  num_workers: 0                # 0 is safest on Windows
+  device: "auto"                # auto | cpu | cuda
+  # Group-aware splitting (CLAUDE.md §15). If metadata provides plant_id, splits never
+  # place the same plant in more than one split.
+  group_by: "plant_id"
+  min_groups_per_class_for_group_split: 3
+
+augmentation:                   # physically plausible only (CLAUDE.md §18)
+  rotation_degrees: 10
+  translate_fraction: 0.05
+  scale_min: 0.95
+  scale_max: 1.05
+  brightness: 0.10
+  horizontal_flip: true
+
+experiment:
+  classes:
+    - CONTROL
+    - NITROGEN_WITHHELD
+  class_codes:                  # used in filenames
+    CONTROL: "CTRL"
+    NITROGEN_WITHHELD: "NDEF"
+  class_dirs:                   # Phase 2 raw image sub-directories
+    CONTROL: "control"
+    NITROGEN_WITHHELD: "nitrogen_withheld"
+
+phase1:
+  kaggle_dataset: "baronn/lettuce-npk-dataset"
+  raw_dir: "data/phase1/raw"
+  processed_dir: "data/phase1/processed"
+  metadata_dir: "data/phase1/metadata"
+  # Source folders are mapped onto the 2 study classes by src/data/phase1.py:
+  #   Fully nutritional -> CONTROL, Nitrogen deficient -> NITROGEN_WITHHELD.
+  # Phosphorus / potassium deficient images are EXCLUDED — the study is binary (CLAUDE.md §2).
+
+phase2:
+  raw_dir: "data/phase2/raw"
+  processed_dir: "data/phase2/processed"
+  metadata_dir: "data/phase2/metadata"
+  metadata_file: "data/phase2/metadata/image_metadata.csv"
+
+serial:
+  port: "AUTO"                  # "AUTO" = auto-detect ESP32; or e.g. "COM5" (Windows) / "/dev/ttyUSB0" (Raspberry Pi)
+  baudrate: 115200
+  timeout_seconds: 1.0
+  reconnect_interval_seconds: 5
+
+sensors:
+  log_file: "logs/sensors/sensor_log.csv"
+  mock_interval_seconds: 2.0
+  # Maximum allowed gap between an image and its matched sensor reading.
+  # Readings further away than this are treated as unavailable (NaN) for that image.
+  max_sync_gap_seconds: 30
+  # Plausibility ranges — values outside are rejected as invalid (logged as NaN).
+  valid_ranges:
+    water_temp_c: [-10, 60]
+    air_temp_c: [-20, 60]
+    humidity_pct: [0, 100]
+    pressure_hpa: [800, 1100]
+    ph: [0, 14]
+    tds_ppm: [0, 5000]
+    water_level_cm: [0, 200]
+
+water_level:
+  # REQUIRES EXPERIMENTAL CALIBRATION — set once the reservoir geometry is known.
+  low_threshold_cm: null
+
+monitoring:
+  inference_interval_seconds: 60  # run_system.py: automatic capture+classify period
+  save_inference_images: true
+
+logging:
+  inference_log: "logs/inference/inference_log.csv"
+  training_dir: "logs/training"
+
+reports:
+  figures_dir: "reports/figures"
+  metrics_dir: "reports/metrics"
+  tables_dir: "reports/tables"
+
+# -----------------------------------------------------------------------------
+# Secondary 4-class NPK model (YOLO11n-cls, runs on a Raspberry Pi 4B).
+# Trained on the public FNNPK images only (FN / -N / -P / -K). This is a
+# DEMONSTRATION classifier, NOT the study model: the study stays binary (CLAUDE.md §2).
+# -----------------------------------------------------------------------------
+yolo_npk:
+  enabled: true
+  source_dir: "data/phase1/raw/FNNPK"
+  work_dir: "data/yolo_npk"                # train/val/test folders built by train_yolo_npk.py
+  base_weights: "models/yolo_npk/pretrained/yolo11n-cls.pt"  # ImageNet weights; re-downloaded if missing
+  model_path: "models/yolo_npk/best.pt"    # .pt runs everywhere; best_ncnn_model/ is faster on the Pi
+  image_size: 224
+  epochs: 60
+  batch: 16
+  seed: 42
+  val_fraction: 0.15
+  test_fraction: 0.15
+  minority_oversample: 4                   # FN has only 12 images: copy FN training images N times
+  confidence_threshold: 0.60
+
+leaf_metrics:
+  # Green-pixel segmentation on the matte black background (HSV, OpenCV hue 0-179).
+  # Descriptive image measures only, NOT a nitrogen measurement.
+  hue_min: 25
+  hue_max: 95
+  saturation_min: 40
+  value_min: 40
+
+dashboard:
+  host: "0.0.0.0"                          # reachable from phones on the same Wi-Fi
+  port: 5050                               # 5000 is taken by the mango-leaf service on the Pi
+  history_rows: 2000                       # sensor rows plotted
+
+alerts:
+  # Telegram: set env vars TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID (never put them in this file).
+  telegram_enabled: false
+  min_repeat_minutes: 30                   # same warning is not re-sent more often than this

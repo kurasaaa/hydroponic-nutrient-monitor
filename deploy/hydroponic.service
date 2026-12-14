@@ -1,0 +1,18 @@
+# Template - installed by `./setup.sh --service`, which fills in __USER__ and __ROOT__.
+[Unit]
+Description=Hydroponic plant monitor (webcam + CNN + ESP32 sensor logging)
+After=network.target
+
+[Service]
+User=__USER__
+WorkingDirectory=__ROOT__
+# Headless: console only. Without a connected ESP32 it falls back to SIMULATED sensors (labelled in the CSV).
+ExecStart=__ROOT__/.venv/bin/python scripts/run_system.py --no-window
+Restart=on-failure
+RestartSec=10
+Environment=PYTHONUNBUFFERED=1
+# Optional Telegram secrets (TELEGRAM_BOT_TOKEN=..., TELEGRAM_CHAT_ID=...). Never commit this file.
+EnvironmentFile=-__ROOT__/deploy/telegram.env
+
+[Install]
+WantedBy=multi-user.target

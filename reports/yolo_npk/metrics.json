@@ -1,0 +1,114 @@
+{
+  "n_samples": 31,
+  "n_per_class": {
+    "FULLY_NUTRITIONAL": 2,
+    "NITROGEN_DEFICIENT": 9,
+    "PHOSPHORUS_DEFICIENT": 10,
+    "POTASSIUM_DEFICIENT": 10
+  },
+  "accuracy": 0.9354838709677419,
+  "balanced_accuracy": 0.95,
+  "precision_macro": 0.9545454545454546,
+  "recall_macro": 0.95,
+  "f1_macro": 0.9472222222222222,
+  "per_class": {
+    "FULLY_NUTRITIONAL": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 2
+    },
+    "NITROGEN_DEFICIENT": {
+      "precision": 0.8181818181818182,
+      "recall": 1.0,
+      "f1": 0.9,
+      "support": 9
+    },
+    "PHOSPHORUS_DEFICIENT": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 10
+    },
+    "POTASSIUM_DEFICIENT": {
+      "precision": 1.0,
+      "recall": 0.8,
+      "f1": 0.8888888888888888,
+      "support": 10
+    }
+  },
+  "confusion_matrix": [
+    [
+      2,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      9,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      10,
+      0
+    ],
+    [
+      0,
+      2,
+      0,
+      8
+    ]
+  ],
+  "confusion_matrix_labels": [
+    "FULLY_NUTRITIONAL",
+    "NITROGEN_DEFICIENT",
+    "PHOSPHORUS_DEFICIENT",
+    "POTASSIUM_DEFICIENT"
+  ],
+  "roc_auc": null,
+  "notes": [
+    "ROC-AUC undefined: test set contains only one class."
+  ],
+  "test_samples": 31,
+  "split_counts": {
+    "FULLY_NUTRITIONAL": {
+      "unique": 12,
+      "train": 8,
+      "val": 2,
+      "test": 2,
+      "train_after_oversample": 32
+    },
+    "NITROGEN_DEFICIENT": {
+      "unique": 57,
+      "train": 39,
+      "val": 9,
+      "test": 9,
+      "train_after_oversample": 39
+    },
+    "PHOSPHORUS_DEFICIENT": {
+      "unique": 66,
+      "train": 46,
+      "val": 10,
+      "test": 10,
+      "train_after_oversample": 46
+    },
+    "POTASSIUM_DEFICIENT": {
+      "unique": 68,
+      "train": 48,
+      "val": 10,
+      "test": 10,
+      "train_after_oversample": 48
+    }
+  },
+  "epochs_requested": 60,
+  "architecture": "yolo11n-cls",
+  "image_size": 224,
+  "seed": 42,
+  "dataset": "C:\\Users\\victo\\OneDrive\\Documents\\My Projects\\hydrophonics\\data\\phase1\\raw\\FNNPK",
+  "python": "3.11.9",
+  "note": "Public FNNPK images only; small test set. Pipeline demonstration, not the study's experimental result."
+}
