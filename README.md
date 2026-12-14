@@ -112,7 +112,7 @@ From `firmware/esp32_hydroponic/config.h`:
 | Pump relay IN | GPIO 32 | `PUMP_RELAY_ACTIVE_LOW true` (unverified) |
 
 ADC1 pins are used on purpose (ADC2 is unusable with Wi-Fi). All grounds must be common. The
-ESP32 ADC is not a 5 V input (about 0-3.1 V). Full wiring and bring-up order: `docs/HARDWARE_INTEGRATION.md`.
+ESP32 ADC is not a 5 V input (about 0-3.1 V).
 
 Serial protocol: one JSON object per line at 115200 baud. Reading fields: `water_temp_c, air_temp_c,
 humidity_pct, pressure_hpa, ph, tds_ppm, water_level_cm, ph_voltage, tds_voltage, hcsr04_distance_cm,
@@ -161,7 +161,14 @@ setup.bat                       :: creates .venv, installs requirements, runs te
 .venv\Scripts\activate
 ```
 Raspberry Pi OS 64-bit: `chmod +x setup.sh && ./setup.sh` (add `--service` to install the `hydroponic` and
-`hydroponic-dashboard` systemd services), then reboot. Details: `docs/RASPBERRY_PI.md`.
+`hydroponic-dashboard` systemd services), then reboot. Raspberry Pi notes:
+
+- Use a 64-bit OS (PyTorch has no 32-bit ARM build), an official 5 V / 3 A supply (an undersized one causes USB drop-outs) and cooling. Reboot after `setup.sh` so the `dialout` (serial) and `video` (camera) group permissions apply.
+- Run `python scripts/test_sensors.py` first, then `python scripts/run_system.py` (`--mock-sensors` gives SIMULATED values). Without a display the scripts switch to console output.
+- Only one program can hold the ESP32 serial port: `sudo systemctl stop hydroponic` before running `capture.py` or `test_sensors.py`. `journalctl -u hydroponic -f` shows the live log. If the ESP32 is not connected the service logs SIMULATED values (`source=simulated` in the CSV).
+- Train on the laptop and copy `models/phase2/best_model.pt` (or the whole `models/yolo_npk/` folder; `best_ncnn_model/` is the fast Pi format, with `best.pt` as fallback).
+- Dashboard: `http://<pi-ip>:5050` for a manual run (the service uses port 80). Telegram: create a bot with @BotFather, put `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` in `deploy/telegram.env`, set `alerts.telegram_enabled: true`, then `sudo systemctl restart hydroponic`.
+- Troubleshooting: `Permission denied: /dev/ttyUSB0` means reboot or `sudo usermod -aG dialout $USER`; ESP32 not found: `ls /dev/ttyUSB* /dev/ttyACM*` and set `serial.port` in `config/config.yaml`; webcam not opened: `v4l2-ctl --list-devices` and set `camera.device_index`; frame-rate problems: lower `camera.width/height` to 640x480; `vcgencmd get_throttled` other than `0x0` means a better supply or cooling is needed.
 
 Firmware: `cd firmware && pio run -t upload` (or open `firmware/esp32_hydroponic/esp32_hydroponic.ino` in Arduino IDE). Edit `config.h` first.
 
@@ -184,6 +191,13 @@ Common commands (all accept `--help`; settings live in `config/config.yaml`):
 Telegram: set `alerts.telegram_enabled: true` and environment variables `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`
 (on the Pi, copy `deploy/telegram.env.example` to `deploy/telegram.env`, which is git-ignored).
 
+**Sensor calibration** (constants in `firmware/esp32_hydroponic/config.h`; re-upload after changing; `INFO` over serial prints those in use). All ship as placeholders, so do not report pH, TDS or water-level values until calibrated.
+
+- pH: `pH = PH_SLOPE * V + PH_OFFSET`. Read `ph_voltage` in pH 6.86 (or 7.00) buffer (V7) and pH 4.00 buffer (V4), then `PH_SLOPE = (7.00 - 4.00) / (V7 - V4)` and `PH_OFFSET = 7.00 - PH_SLOPE * V7`. Verify with a third buffer (pH 9.18, within +/-0.1) and recalibrate every 1-2 weeks.
+- TDS: with `TDS_CALIBRATION_FACTOR` at 1.0, immerse the probe and the DS18B20 in a reference solution (for example 707 ppm), then `TDS_CALIBRATION_FACTOR = reference_ppm / displayed_ppm`. TDS is an approximate total of dissolved ions, not a nitrogen measurement.
+- Water level: `water_level_cm = SENSOR_TO_BOTTOM_CM - measured_distance`. Mount the sensor facing straight down, at least 3 cm above the maximum level, set `SENSOR_TO_BOTTOM_CM` to the distance with the reservoir empty, and set `water_level.low_threshold_cm` in `config/config.yaml` for the low-level warning.
+- DS18B20 and BME280 are factory-calibrated; sanity-check them against a reference thermometer.
+
 **Not in the repository:** the datasets (`data/`, about 930 MB locally) and logs. Download the FNNPK images with
 `download_dataset.py`. The committed models are `models/phase1/best_model.pt` (binary CNN) and
 `models/yolo_npk/best.pt` plus its NCNN export; the ONNX copy and ImageNet base weights are re-created or re-downloaded.
@@ -193,18 +207,18 @@ Phase 2 data and model (`data/phase2`, `models/phase2`) do not exist yet.
 
 - **Automated:** `python -m pytest -q` (67 tests, hardware-free: dataset handling, training/inference, acquisition, sensor parsing and sync, system run with mock sensors, IoT features). Result when preparing this repository: 67 passed (the one `slow` end-to-end test was deselected for time).
 - **Firmware:** compiles with PlatformIO in three environments (`esp32dev`, `all_sensors_disabled`, `auto_topup_check`).
-- **Binary CNN, public data (pipeline validation only):** test split of 11 images (2 CONTROL, 9 NITROGEN_WITHHELD), accuracy 1.0 (`reports/metrics/`). Only 12 usable CONTROL images exist, split is image-level, so leakage is possible; this is not a research result.
-- **YOLO NPK model:** 31 test images, accuracy 0.935, balanced accuracy 0.95, macro F1 0.947 (`reports/yolo_npk/`). Trained on 203 unique FNNPK images (FN class has 12).
-- **Local photos:** the original binary model labelled all 20 local healthy-lettuce photos NITROGEN_WITHHELD; after retraining with them as CONTROL they were predicted CONTROL (`reports/tables/local_lettuce_cnn_before_after.csv`). The author's notes warn the retrained model may be learning image source rather than leaf condition.
+- **Binary CNN, public data (pipeline validation only):** test split of 11 images (2 CONTROL, 9 NITROGEN_WITHHELD), accuracy 1.0. Only 12 usable CONTROL images exist, split is image-level, so leakage is possible; this is not a research result.
+- **YOLO NPK model:** 31 test images, accuracy 0.935, balanced accuracy 0.95, macro F1 0.947. Trained on 203 unique FNNPK images (FN class has 12).
+- **Local photos:** the original binary model labelled all 20 local healthy-lettuce photos NITROGEN_WITHHELD; after retraining with them as CONTROL they were predicted CONTROL. The author's notes warn the retrained model may be learning image source rather than leaf condition.
 - **Hardware (measured):** the ESP32 on a PC sent valid packets with all sensors answering, and was run on a real Raspberry Pi with the dashboard and services. Sensor accuracy was not validated against reference instruments (reference-meter columns are blank). Relay polarity and auto top-up have not been tested on hardware.
 
 ## Limitations and Future Improvements
 
-- pH and TDS use placeholder calibration; values are not valid measurements until calibrated (`docs/CALIBRATION.md`).
+- pH and TDS use placeholder calibration; values are not valid measurements until calibrated.
 - `SENSOR_TO_BOTTOM_CM` and pump start/stop levels need calibration to the real reservoir.
 - Relay polarity (`PUMP_RELAY_ACTIVE_LOW`) unverified; auto top-up never enabled on hardware.
 - No locally collected nitrogen-withheld images yet, so the binary model has no research-grade validation.
-- The model always answers one of its classes, even for non-plant scenes. Consistent camera, background and lighting are required (`docs/DATA_COLLECTION.md`).
+- The model always answers one of its classes, even for non-plant scenes. Consistent camera, background and lighting are required.
 - Public data is tiny (12 CONTROL images); test metrics have wide uncertainty.
 - Planned/next steps: collect Phase 2 data, run `check_dataset.py` and `train_model.py --phase 2`, calibrate sensors with reference solutions.
 
@@ -213,10 +227,9 @@ Phase 2 data and model (`data/phase2`, `models/phase2`) do not exist yet.
 ```
 config/config.yaml          all adjustable settings
 deploy/                     systemd units, telegram.env.example
-docs/                       hardware, calibration, data collection, Pi, troubleshooting guides + images
+docs/images/                wiring photos
 firmware/                   ESP32 firmware (PlatformIO project + Arduino sketch, config.h)
 models/                     phase1 binary CNN, yolo_npk (best.pt + NCNN export)
-reports/                    metrics, figures, tables from the runs described above
 scripts/                    command-line entry points (train, capture, run_system, dashboard, ...)
 src/                        data, preprocessing, training, inference, sensors, notify, utils
 tests/                      pytest suite (hardware-free)

@@ -34,3 +34,8 @@ CLAUDE.md
 context.md
 PROGRESS_LOG.md
 PROJECT_STATE.md
+
+# --- documentation and generated reports: only the root README.md is tracked ---
+*.md
+!/README.md
+reports/
